@@ -11,7 +11,7 @@ odjezdů pro jednu zastávku.
 
 | Data | Adresa | Obnova |
 |---|---|---|
-| Jízdní řád (GTFS) | `https://kordis-jmk.cz/gtfs/gtfs.zip` | kontrola každých 6 h podle `Last-Modified` |
+| Jízdní řád (GTFS) | `https://kordis-jmk.cz/gtfs/gtfs.zip` | kontrola každých 6 h (`HEAD`, při selhání podmíněný `GET`/`304`) |
 | Polohy vozidel a výluky (GTFS-RT) | `https://kordis-jmk.cz/gtfs/gtfsReal.dat` | líně, nejvýš jednou za 15 s |
 
 **Licence:** podle projektů, které data používají, CC BY 4.0. Před veřejným
@@ -76,7 +76,7 @@ pytest                       # testy na syntetickém jízdním řádu
 API_KEY=nejaky-klic dpmb-server   # http://localhost:8080
 ```
 
-Proměnné prostředí:
+Proměnné prostředí (vzor najdeš v `server/.env.example`):
 
 | Proměnná | Výchozí | Význam |
 |---|---|---|
@@ -84,7 +84,14 @@ Proměnné prostředí:
 | `GTFS_URL` | KORDIS | odkud stahovat jízdní řád |
 | `GTFS_FILE` | – | místní soubor místo stahování (vývoj) |
 | `RT_URL` | KORDIS | `RT_URL=` vypne živá data |
+| `ATTRIBUTION` | text pro KORDIS JMK | text uvedení zdroje v poli `attribution` |
+| `HOST` | `0.0.0.0` | rozhraní pro naslouchání HTTP serveru |
 | `PORT` | 8080 | |
+
+Pokud portál otevřených dat (např. `data.brno.cz`) nepodporuje požadavek `HEAD`
+(vrátí např. `405` nebo `403`, případně spojení selže), server automaticky přejde
+na podmíněný `GET` s hlavičkou `If-Modified-Since` nebo `If-None-Match` podle
+uložené verze a při odpovědi `304 Not Modified` jízdní řád zbytečně nepřenačítá.
 
 Docker:
 

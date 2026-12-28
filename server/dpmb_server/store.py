@@ -6,6 +6,7 @@ import logging
 import threading
 import time
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import httpx
@@ -17,6 +18,23 @@ log = logging.getLogger("dpmb.store")
 
 DEFAULT_GTFS_URL = "https://kordis-jmk.cz/gtfs/gtfs.zip"
 DEFAULT_RT_URL = "https://kordis-jmk.cz/gtfs/gtfsReal.dat"
+
+
+def _is_http_date(value: str) -> bool:
+    try:
+        parsedate_to_datetime(value)
+    except (TypeError, ValueError, IndexError):
+        return False
+    return True
+
+
+def _conditional_headers(version: str | None) -> dict[str, str]:
+    """Vytvoří podmíněnou hlavičku pro GET podle typu uložené verze."""
+    if not version or version.startswith("file:"):
+        return {}
+    if _is_http_date(version):
+        return {"If-Modified-Since": version}
+    return {"If-None-Match": version}
 
 
 @dataclass
@@ -66,12 +84,33 @@ class DataStore:
                 version = f"file:{Path(self.settings.gtfs_file).stat().st_mtime:.0f}"
             else:
                 version = None
+                prev_version = self._tt.version if self._tt is not None else None
+                cond_headers: dict[str, str] = {}
                 if self._tt is not None:
-                    head = self.client.head(self.settings.gtfs_url)
-                    version = head.headers.get("last-modified") or head.headers.get("etag")
-                    if version and version == self._tt.version:
-                        return False
-                resp = self.client.get(self.settings.gtfs_url)
+                    # Některé portály otevřených dat (např. CKAN) blokují HEAD nebo vrací 405.
+                    try:
+                        head = self.client.head(self.settings.gtfs_url)
+                        if head.status_code == 200:
+                            version = head.headers.get("last-modified") or head.headers.get("etag")
+                            if version and version == prev_version:
+                                return False
+                        else:
+                            log.warning(
+                                "HEAD %s vrátil HTTP %d, pokračuji podmíněným GET",
+                                self.settings.gtfs_url,
+                                head.status_code,
+                            )
+                    except httpx.HTTPError as e:
+                        log.warning(
+                            "HEAD %s selhal (%s), pokračuji podmíněným GET",
+                            self.settings.gtfs_url,
+                            e,
+                        )
+                    cond_headers = _conditional_headers(prev_version)
+                resp = self.client.get(self.settings.gtfs_url, headers=cond_headers or None)
+                if resp.status_code == 304 and self._tt is not None:
+                    log.debug("GTFS nezměněno (HTTP 304), verze %s", prev_version)
+                    return False
                 resp.raise_for_status()
                 data = resp.content
                 version = resp.headers.get("last-modified") or resp.headers.get("etag") or version
