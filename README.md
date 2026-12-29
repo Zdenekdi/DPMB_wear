@@ -37,6 +37,9 @@ počítače to splňují samy.
   z hodinek, drží se 15 s.
 - Licence CC BY 4.0 (podle projektů, které data používají – ověřit u KORDIS).
   Uvedení zdroje je pod seznamem odjezdů v hodinkách i v aplikaci na telefonu.
+- Alternativa / možná záloha `data.brno.cz`: viz
+  [posouzení a postup ověření](docs/data-brno-cz-assessment.md)
+  (včetně kontrolního nástroje `python -m dpmb_server.check_source`).
 
 **Zpoždění je odhad.** Feed obsahuje polohy vozidel, ne zpoždění. Počítá se
 z polohy mezi zastávkami a jízdního řádu; náskok se do času nepromítá.
