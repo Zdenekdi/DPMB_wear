@@ -30,9 +30,15 @@ def settings_from_env() -> Settings:
 
 
 def create_app(store: DataStore | None = None, api_key: str | None = None,
-               preload: bool = True, background: bool = True) -> FastAPI:
+               preload: bool = True, background: bool = True,
+               attribution: str | None = None) -> FastAPI:
     store = store or DataStore(settings_from_env())
     api_key = api_key if api_key is not None else os.environ.get("API_KEY", "")
+    # Explicitní parametr má přednost před env proměnnou; prázdná hodnota spadne na výchozí text.
+    raw_attribution = attribution if attribution is not None else os.environ.get("ATTRIBUTION")
+    resolved_attribution = (
+        raw_attribution.strip() if raw_attribution and raw_attribution.strip() else ATTRIBUTION
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -104,7 +110,7 @@ def create_app(store: DataStore | None = None, api_key: str | None = None,
                 "ageSeconds": int(now - snap.data_at) if rt_ok else None,
             },
             "departures": [d.to_json(now) for d in deps],
-            "attribution": ATTRIBUTION,
+            "attribution": resolved_attribution,
         }
 
     return app
